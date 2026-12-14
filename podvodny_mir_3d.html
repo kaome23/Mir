@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Подводный Мир 3D — Интерактивная Энциклопедия Океана</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Montserrat', sans-serif;
+            background: #010a15;
+            color: #ffffff;
+        }
+
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Верхняя панель */
+        .header {
+            position: fixed;
+            top: 25px;
+            left: 35px;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #00f2fe 0%, #4facfe 50%, #a8edea 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 20px rgba(0, 242, 254, 0.3);
+        }
+
+        .header p {
+            font-size: 0.95rem;
+            color: #90e0ef;
+            margin-top: 5px;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+        }
+
+        /* Индикатор глубины */
+        .depth-meter {
+            position: fixed;
+            right: 35px;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 10;
+            background: rgba(6, 24, 44, 0.55);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(0, 242, 254, 0.25);
+            border-radius: 20px;
+            padding: 20px 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .depth-title {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: #4facfe;
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+        }
+
+        .depth-bar-bg {
+            width: 6px;
+            height: 160px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 3px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .depth-bar-fill {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 30%;
+            background: linear-gradient(180deg, #00f2fe, #005bea);
+            border-radius: 3px;
+            transition: height 0.2s ease;
+        }
+
+        .depth-value {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #caf0f8;
+        }
+
+        /* Карточка с информацией о существе */
+        .info-card {
+            position: fixed;
+            bottom: 35px;
+            left: 35px;
+            width: 380px;
+            max-width: calc(100vw - 70px);
+            background: rgba(5, 22, 42, 0.72);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(79, 172, 254, 0.35);
+            border-radius: 24px;
+            padding: 26px;
+            z-index: 20;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6), inset 0 0 20px rgba(0, 242, 254, 0.08);
+            transform: translateY(130%);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .info-card.active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 18px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: #fff;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+
+        .close-btn:hover {
+            background: rgba(0, 242, 254, 0.3);
+        }
+
+        .creature-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            background: rgba(0, 242, 254, 0.15);
+            border: 1px solid rgba(0, 242, 254, 0.4);
+            border-radius: 12px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #00f2fe;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+        }
+
+        .info-card h2 {
+            font-size: 1.5rem;
+            font-weight: 800;
+            margin-bottom: 4px;
+            color: #ffffff;
+        }
+
+        .latin-name {
+            font-size: 0.85rem;
+            font-style: italic;
+            color: #90e0ef;
+            margin-bottom: 14px;
+        }
+
+        .info-card p {
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #e0fbfc;
+            font-weight: 300;
+            margin-bottom: 16px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 14px;
+        }
+
+        .stat-item span {
+            display: block;
+            font-size: 0.7rem;
+            color: #4facfe;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-item strong {
+            font-size: 0.9rem;
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        /* Панель навигации по существам */
+        .dock {
+            position: fixed;
+            bottom: 35px;
+            right: 35px;
+            z-index: 15;
+            display: flex;
+            gap: 10px;
+            background: rgba(6, 24, 44, 0.6);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 10px 14px;
+            border-radius: 50px;
+            border: 1px solid rgba(79, 172, 254, 0.25);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        .dock-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: #caf0f8;
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-family: 'Montserrat', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .dock-btn:hover, .dock-btn.active {
+            background: rgba(0, 242, 254, 0.2);
+            border-color: rgba(0, 242, 254, 0.5);
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.3);
+        }
+
+        /* Подсказка управления */
+        .controls-hint {
+            position: fixed;
+            top: 28px;
+            right: 35px;
+            z-index: 10;
+            background: rgba(6, 24, 44, 0.5);
+            backdrop-filter: blur(10px);
+            padding: 10px 18px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 0.78rem;
+            color: #90e0ef;
+            display: flex;
+            gap: 15px;
+        }
+
+        .controls-hint span b {
+            color: #00f2fe;
+        }
+
+        /* Тултип при наведении на 3D объект */
+        #hover-tooltip {
+            position: fixed;
+            pointer-events: none;
+            z-index: 30;
+            background: rgba(0, 242, 254, 0.9);
+            color: #011627;
+            font-weight: 700;
+            font-size: 0.8rem;
+            padding: 6px 14px;
+            border-radius: 20px;
+            transform: translate(-50%, -150%);
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0, 242, 254, 0.5);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 { font-size: 1.5rem; }
+            .controls-hint { display: none; }
+            .dock {
+                bottom: 20px;
+                right: 50%;
+                transform: translateX(50%);
+                width: max-content;
+                max-width: 92vw;
+                overflow-x: auto;
+            }
+            .info-card {
+                bottom: 85px;
+                left: 20px;
+                width: calc(100vw - 40px);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    <div id="hover-tooltip">Нажмите, чтобы узнать больше</div>
+
+    <div class="header">
+        <h1>Подводный Мир 3D</h1>
+        <p>Интерактивное путешествие в глубины океана • Нажмите на обитателя</p>
+    </div>
+
+    <div class="controls-hint">
+        <span><b>ЛКМ:</b> Вращение 360°</span>
+        <span><b>Колёсико:</b> Приближение</span>
+        <span><b>Клик по рыбе:</b> Факты</span>
+    </div>
+
+    <div class="depth-meter">
+        <div class="depth-title">Глубина</div>
+        <div class="depth-bar-bg">
+            <div class="depth-bar-fill" id="depth-fill"></div>
+        </div>
+        <div class="depth-value" id="depth-text">42 м</div>
+    </div>
+
+    <div class="info-card" id="info-card">
+        <button class="close-btn" onclick="closeCard()">✕</button>
+        <div class="creature-badge" id="card-zone">Коралловый риф</div>
+        <h2 id="card-title">Морской обитатель</h2>
+        <div class="latin-name" id="card-latin">Latinus oceanus</div>
+        <p id="card-desc">Описание морского существа.</p>
+        <div class="stats-grid">
+            <div class="stat-item">
+                <span>Размер</span>
+                <strong id="card-size">до 12 м</strong>
+            </div>
+            <div class="stat-item">
+                <span>Глубина обитания</span>
+                <strong id="card-depth">0 – 200 м</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="dock">
+        <button class="dock-btn active" onclick="resetCamera()">🌊 Общий вид</button>
+        <button class="dock-btn" onclick="focusCreature('whale')">🐋 Горбатый кит</button>
+        <button class="dock-btn" onclick="focusCreature('manta')">🦈 Скат Манта</button>
+        <button class="dock-btn" onclick="focusCreature('turtle')">🐢 Морская черепаха</button>
+        <button class="dock-btn" onclick="focusCreature('jellyfish')">🪼 Медуза</button>
+        <button class="dock-btn" onclick="focusCreature('school')">🐠 Косяк рыбок</button>
+    </div>
+
+    <!-- Подключение Three.js и OrbitControls через CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // База знаний о морских обитателях
+        const CREATURES_DATA = {
+            whale: {
+                title: "Горбатый кит",
+                latin: "Megaptera novaeangliae",
+                zone: "Пелагическая зона",
+                desc: "Гигантский морской великан, известный своими сложными «песнями», которые разносятся под водой на десятки километров, и акробатическими прыжками из воды.",
+                size: "13 – 16 метров",
+                depth: "0 – 250 метров"
+            },
+            manta: {
+                title: "Гигантский морской дьявол (Манта)",
+                latin: "Mobula birostris",
+                zone: "Тропические воды",
+                desc: "Самый крупный из скатов. Манта грациозно парит в толще воды, словно подводная птица, и обладает самым большим соотношением мозга к телу среди всех рыб.",
+                size: "до 7 метров в размахе",
+                depth: "0 – 120 метров"
+            },
+            turtle: {
+                title: "Зелёная морская черепаха",
+                latin: "Chelonia mydas",
+                zone: "Коралловые рифы",
+                desc: "Древний путешественник, способный преодолевать тысячи километров по магнитному полю Земли, чтобы вернуться ровно на тот пляж, где она вылупилась.",
+                size: "1 – 1.5 метра",
+                depth: "5 – 60 метров"
+            },
+            jellyfish: {
+                title: "Биолюминесцентная медуза",
+                latin: "Pelagia noctiluca",
+                zone: "Сумеречная зона",
+                desc: "Медузы существуют на Земле более 500 миллионов лет — они старше динозавров! У них нет мозга, сердца и костей, а их тело на 95% состоит из воды.",
+                size: "20 – 40 см",
+                depth: "10 – 500 метров"
+            },
+            school: {
+                title: "Косяк тропических рыб",
+                latin: "Chromis & Acanthuridae",
+                zone: "Солнечный риф",
+                desc: "Синхронное движение в стае сбивает хищников с толку: сотни рыбок сливаются в единый переливающийся живой организм, реагируя на движения соседей за доли секунды.",
+                size: "10 – 25 см",
+                depth: "1 – 40 метров"
+            }
+        };
+
+        // Инициализация сцены, камеры и рендера
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x03254c, 0.014);
+        scene.background = new THREE.Color(0x021b38);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+        camera.position.set(0, 8, 38);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.15;
+        container.appendChild(renderer.domElement);
+
+        // Управление камерой 360 градусов
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 85;
+        controls.minDistance = 6;
+        controls.maxPolarAngle = Math.PI * 0.88;
+
+        // Освещение подводного мира
+        const ambientLight = new THREE.HemisphereLight(0x4facfe, 0x021124, 1.1);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xa8edea, 2.2);
+        sunLight.position.set(15, 60, 20);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 2048;
+        sunLight.shadow.mapSize.height = 2048;
+        scene.add(sunLight);
+
+        // Объемные лучи света сверху (God Rays)
+        const godRaysGroup = new THREE.Group();
+        const rayMaterial = new THREE.MeshBasicMaterial({
+            color: 0x00f2fe,
+            transparent: true,
+            opacity: 0.045,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        });
+
+        for (let i = 0; i < 14; i++) {
+            const rayGeo = new THREE.ConeGeometry(4 + Math.random() * 6, 75, 16, 1, true);
+            const ray = new THREE.Mesh(rayGeo, rayMaterial);
+            ray.position.set(
+                (Math.random() - 0.5) * 70,
+                25,
+                (Math.random() - 0.5) * 70
+            );
+            ray.rotation.z = (Math.random() - 0.5) * 0.25;
+            ray.rotation.x = (Math.random() - 0.5) * 0.25;
+            godRaysGroup.add(ray);
+        }
+        scene.add(godRaysGroup);
+
+        // Песчаное морское дно с рельефом
+        const floorGeo = new THREE.PlaneGeometry(240, 240, 80, 80);
+        floorGeo.rotateX(-Math.PI / 2);
+        const posAttr = floorGeo.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+            const x = posAttr.getX(i);
+            const z = posAttr.getZ(i);
+            const wave = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 2.2 + Math.sin(x * 0.2 + z * 0.15) * 0.6;
+            posAttr.setY(i, wave - 16);
+        }
+        floorGeo.computeVertexNormals();
+
+        const floorMat = new THREE.MeshStandardMaterial({
+            color: 0x0b3954,
+            roughness: 0.85,
+            metalness: 0.1
+        });
+        const seaFloor = new THREE.Mesh(floorGeo, floorMat);
+        seaFloor.receiveShadow = true;
+        scene.add(seaFloor);
+
+        // Коралловый риф и водоросли
+        const reefGroup = new THREE.Group();
+        const coralColors = [0xff4d6d, 0xff9e00, 0x9d4edd, 0x00f5d4, 0xf15bb5, 0xfee440];
+
+        // Камни и кораллы
+        for (let i = 0; i < 65; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 5 + Math.random() * 55;
+            const x = Math.cos(angle) * radius;
+            const z = Math.sin(angle) * radius;
+            const groundY = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 2.2 - 16;
+
+            if (Math.random() > 0.35) {
+                // Коралл
+                const coralCluster = new THREE.Group();
+                const color = coralColors[Math.floor(Math.random() * coralColors.length)];
+                const mat = new THREE.MeshStandardMaterial({
+                    color: color,
+                    roughness: 0.4,
+                    emissive: color,
+                    emissiveIntensity: 0.15
+                });
+
+                const branches = 3 + Math.floor(Math.random() * 5);
+                for (let b = 0; b < branches; b++) {
+                    const h = 1.2 + Math.random() * 2.8;
+                    const geo = new THREE.CylinderGeometry(0.15, 0.35, h, 8);
+                    const branch = new THREE.Mesh(geo, mat);
+                    branch.position.set((Math.random() - 0.5) * 0.8, h / 2, (Math.random() - 0.5) * 0.8);
+                    branch.rotation.set((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5);
+                    coralCluster.add(branch);
+                }
+                coralCluster.position.set(x, groundY, z);
+                reefGroup.add(coralCluster);
+            } else {
+                // Морской камень
+                const rockGeo = new THREE.DodecahedronGeometry(1 + Math.random() * 2.5, 1);
+                const rockMat = new THREE.MeshStandardMaterial({ color: 0x08293d, roughness: 0.9 });
+                const rock = new THREE.Mesh(rockGeo, rockMat);
+                rock.position.set(x, groundY + 0.5, z);
+                rock.scale.y = 0.65;
+                reefGroup.add(rock);
+            }
+        }
+
+        // Анимированные водоросли
+        const seaweeds = [];
+        const seaweedMat = new THREE.MeshStandardMaterial({
+            color: 0x06d6a0,
+            roughness: 0.5,
+            side: THREE.DoubleSide
+        });
+
+        for (let i = 0; i < 85; i++) {
+            const x = (Math.random() - 0.5) * 100;
+            const z = (Math.random() - 0.5) * 100;
+            const groundY = Math.sin(x * 0.08) * Math.cos(z * 0.08) * 2.2 - 16;
+            const height = 3 + Math.random() * 6;
+            const geo = new THREE.PlaneGeometry(0.45, height, 2, 8);
+            geo.translate(0, height / 2, 0);
+            const weed = new THREE.Mesh(geo, seaweedMat);
+            weed.position.set(x, groundY, z);
+            weed.rotation.y = Math.random() * Math.PI;
+            weed.userData = { phase: Math.random() * Math.PI * 2, speed: 1.5 + Math.random() };
+            seaweeds.push(weed);
+            reefGroup.add(weed);
+        }
+        scene.add(reefGroup);
+
+        // Список кликабельных 3D существ
+        const interactiveObjects = [];
+        const trackedTargets = {};
+
+        // 1. ГОРБАТЫЙ КИТ (Детализированная 3D модель с плавным изгибом хвоста)
+        function createWhale() {
+            const whaleGroup = new THREE.Group();
+            whaleGroup.userData = { id: 'whale', name: 'Горбатый кит' };
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: 0x1b4965,
+                roughness: 0.35,
+                metalness: 0.1
+            });
+            const bellyMat = new THREE.MeshStandardMaterial({
+                color: 0xcae9ff,
+                roughness: 0.5
+            });
+
+            // Туловище
+            const torsoGeo = new THREE.SphereGeometry(2.2, 24, 24);
+            torsoGeo.scale(1.1, 0.95, 3.2);
+            const torso = new THREE.Mesh(torsoGeo, bodyMat);
+            whaleGroup.add(torso);
+
+            // Светлое брюхо
+            const bellyGeo = new THREE.SphereGeometry(2.05, 24, 24);
+            bellyGeo.scale(1.02, 0.7, 2.9);
+            const belly = new THREE.Mesh(bellyGeo, bellyMat);
+            belly.position.y = -0.45;
+            whaleGroup.add(belly);
+
+            // Длинные грудные плавники
+            const finGeo = new THREE.BoxGeometry(4.5, 0.18, 1.1);
+            const leftFin = new THREE.Mesh(finGeo, bodyMat);
+            leftFin.position.set(3.2, -0.3, 1.2);
+            leftFin.rotation.set(0.1, -0.35, -0.2);
+            whaleGroup.add(leftFin);
+
+            const rightFin = new THREE.Mesh(finGeo, bodyMat);
+            rightFin.position.set(-3.2, -0.3, 1.2);
+            rightFin.rotation.set(0.1, 0.35, 0.2);
+            whaleGroup.add(rightFin);
+
+            // Анимированный хвост
+            const tailPivot = new THREE.Group();
+            tailPivot.position.set(0, 0, -5.8);
+
+            const tailStemGeo = new THREE.ConeGeometry(1.3, 4.5, 16);
+            tailStemGeo.rotateX(-Math.PI / 2);
+            const tailStem = new THREE.Mesh(tailStemGeo, bodyMat);
+            tailStem.position.z = -1.8;
+            tailPivot.add(tailStem);
+
+            const flukeGeo = new THREE.BoxGeometry(4.8, 0.16, 1.5);
+            const fluke = new THREE.Mesh(flukeGeo, bodyMat);
+            fluke.position.z = -3.8;
+            tailPivot.add(fluke);
+
+            whaleGroup.add(tailPivot);
+
+            whaleGroup.traverse(child => {
+                if (child.isMesh) {
+                    child.userData = whaleGroup.userData;
+                    interactiveObjects.push(child);
+                }
+            });
+
+            scene.add(whaleGroup);
+            trackedTargets.whale = whaleGroup;
+            return { group: whaleGroup, tail: tailPivot, leftFin, rightFin };
+        }
+
+        // 2. СКАТ МАНТА (С взмахами крыльев)
+        function createManta() {
+            const mantaGroup = new THREE.Group();
+            mantaGroup.userData = { id: 'manta', name: 'Скат Манта' };
+
+            const topMat = new THREE.MeshStandardMaterial({ color: 0x0d1b2a, roughness: 0.3 });
+            const wingGeo = new THREE.ConeGeometry(2.6, 4.2, 4);
+            wingGeo.rotateZ(Math.PI / 2);
+            wingGeo.scale(1, 0.12, 1.2);
+
+            const leftWing = new THREE.Mesh(wingGeo, topMat);
+            leftWing.position.x = 1.9;
+            mantaGroup.add(leftWing);
+
+            const rightWing = new THREE.Mesh(wingGeo, topMat);
+            rightWing.rotation.y = Math.PI;
+            rightWing.position.x = -1.9;
+            mantaGroup.add(rightWing);
+
+            // Тонкий хвост
+            const tailGeo = new THREE.CylinderGeometry(0.03, 0.12, 4.5, 8);
+            tailGeo.rotateX(Math.PI / 2);
+            const tail = new THREE.Mesh(tailGeo, topMat);
+            tail.position.z = -3.2;
+            mantaGroup.add(tail);
+
+            mantaGroup.traverse(child => {
+                if (child.isMesh) {
+                    child.userData = mantaGroup.userData;
+                    interactiveObjects.push(child);
+                }
+            });
+
+            scene.add(mantaGroup);
+            trackedTargets.manta = mantaGroup;
+            return { group: mantaGroup, leftWing, rightWing };
+        }
+
+        // 3. МОРСКАЯ ЧЕРЕПАХА
+        function createTurtle() {
+            const turtleGroup = new THREE.Group();
+            turtleGroup.userData = { id: 'turtle', name: 'Морская черепаха' };
+
+            const shellMat = new THREE.MeshStandardMaterial({ color: 0x2b9348, roughness: 0.4 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0x80b918, roughness: 0.5 });
+
+            const shellGeo = new THREE.SphereGeometry(1.3, 18, 18);
+            shellGeo.scale(1.0, 0.48, 1.35);
+            const shell = new THREE.Mesh(shellGeo, shellMat);
+            turtleGroup.add(shell);
+
+            const headGeo = new THREE.SphereGeometry(0.38, 14, 14);
+            headGeo.scale(0.85, 0.85, 1.3);
+            const head = new THREE.Mesh(headGeo, skinMat);
+            head.position.set(0, 0, 1.85);
+            turtleGroup.add(head);
+
+            const flipperGeo = new THREE.BoxGeometry(1.9, 0.1, 0.55);
+            const leftFlipper = new THREE.Mesh(flipperGeo, skinMat);
+            leftFlipper.position.set(1.35, -0.1, 0.6);
+            leftFlipper.rotation.y = -0.35;
+            turtleGroup.add(leftFlipper);
+
+            const rightFlipper = new THREE.Mesh(flipperGeo, skinMat);
+            rightFlipper.position.set(-1.35, -0.1, 0.6);
+            rightFlipper.rotation.y = 0.35;
+            turtleGroup.add(rightFlipper);
+
+            turtleGroup.traverse(child => {
+                if (child.isMesh) {
+                    child.userData = turtleGroup.userData;
+                    interactiveObjects.push(child);
+                }
+            });
+
+            scene.add(turtleGroup);
+            trackedTargets.turtle = turtleGroup;
+            return { group: turtleGroup, leftFlipper, rightFlipper };
+        }
+
+        // 4. БИОЛЮМИНЕСЦЕНТНЫЕ МЕДУЗЫ
+        const jellyfishes = [];
+        function createJellyfishes() {
+            const colors = [0xff007f, 0x00f5d4, 0xb5179e, 0x4cc9f0];
+            for (let i = 0; i < 6; i++) {
+                const jGroup = new THREE.Group();
+                jGroup.userData = { id: 'jellyfish', name: 'Биолюминесцентная медуза' };
+                const col = colors[i % colors.length];
+
+                const domeMat = new THREE.MeshPhysicalMaterial({
+                    color: col,
+                    emissive: col,
+                    emissiveIntensity: 0.65,
+                    transparent: true,
+                    opacity: 0.78,
+                    roughness: 0.15
+                });
+
+                const domeGeo = new THREE.SphereGeometry(1.1, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+                const dome = new THREE.Mesh(domeGeo, domeMat);
+                jGroup.add(dome);
+
+                // Щупальца
+                for (let t = 0; t < 8; t++) {
+                    const angle = (t / 8) * Math.PI * 2;
+                    const tentGeo = new THREE.CylinderGeometry(0.03, 0.01, 2.8, 6);
+                    const tent = new THREE.Mesh(tentGeo, domeMat);
+                    tent.position.set(Math.cos(angle) * 0.55, -1.4, Math.sin(angle) * 0.55);
+                    jGroup.add(tent);
+                }
+
+                // Точечное свечение
+                const light = new THREE.PointLight(col, 0.8, 12);
+                jGroup.add(light);
+
+                jGroup.position.set(
+                    (Math.random() - 0.5) * 42,
+                    -2 + Math.random() * 18,
+                    (Math.random() - 0.5) * 42
+                );
+
+                jGroup.traverse(child => {
+                    if (child.isMesh) {
+                        child.userData = jGroup.userData;
+                        interactiveObjects.push(child);
+                    }
+                });
+
+                scene.add(jGroup);
+                if (i === 0) trackedTargets.jellyfish = jGroup;
+                jellyfishes.push({
+                    group: jGroup,
+                    dome,
+                    baseY: jGroup.position.y,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        // 5. КОСЯК ТРОПИЧЕСКИХ РЫБОК (45 анимированных рыбок)
+        const schoolFish = [];
+        function createFishSchool() {
+            const schoolAnchor = new THREE.Group();
+            scene.add(schoolAnchor);
+            trackedTargets.school = schoolAnchor;
+
+            const fishPalette = [0xffbe0b, 0xfb5607, 0xff006e, 0x00bbf9, 0x00f5d4];
+
+            for (let i = 0; i < 48; i++) {
+                const fish = new THREE.Group();
+                fish.userData = { id: 'school', name: 'Косяк тропических рыб' };
+                const color = fishPalette[i % fishPalette.length];
+
+                const mat = new THREE.MeshStandardMaterial({
+                    color: color,
+                    roughness: 0.25,
+                    metalness: 0.3
+                });
+
+                const bodyGeo = new THREE.ConeGeometry(0.28, 1.1, 8);
+                bodyGeo.rotateX(Math.PI / 2);
+                bodyGeo.scale(0.55, 1.2, 1);
+                const body = new THREE.Mesh(bodyGeo, mat);
+                fish.add(body);
+
+                const tailGeo = new THREE.ConeGeometry(0.26, 0.45, 4);
+                tailGeo.rotateX(-Math.PI / 2);
+                tailGeo.scale(0.2, 1, 1);
+                const tail = new THREE.Mesh(tailGeo, mat);
+                tail.position.z = -0.65;
+                fish.add(tail);
+
+                const offset = new THREE.Vector3(
+                    (Math.random() - 0.5) * 11,
+                    (Math.random() - 0.5) * 6,
+                    (Math.random() - 0.5) * 11
+                );
+
+                fish.traverse(child => {
+                    if (child.isMesh) {
+                        child.userData = fish.userData;
+                        interactiveObjects.push(child);
+                    }
+                });
+
+                scene.add(fish);
+                schoolFish.push({
+                    mesh: fish,
+                    tail,
+                    offset,
+                    speed: 6 + Math.random() * 4,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+            return schoolAnchor;
+        }
+
+        // 6. ПУЗЫРЬКИ ВОЗДУХА И ПЛАНКТОН
+        const bubbleCount = 350;
+        const bubbleGeo = new THREE.BufferGeometry();
+        const bubblePositions = new Float32Array(bubbleCount * 3);
+        const bubbleSpeeds = [];
+
+        for (let i = 0; i < bubbleCount; i++) {
+            bubblePositions[i * 3] = (Math.random() - 0.5) * 110;
+            bubblePositions[i * 3 + 1] = -15 + Math.random() * 55;
+            bubblePositions[i * 3 + 2] = (Math.random() - 0.5) * 110;
+            bubbleSpeeds.push(0.03 + Math.random() * 0.08);
+        }
+        bubbleGeo.setAttribute('position', new THREE.BufferAttribute(bubblePositions, 3));
+
+        const bubbleMat = new THREE.PointsMaterial({
+            color: 0xa8edea,
+            size: 0.35,
+            transparent: true,
+            opacity: 0.65
+        });
+        const bubbles = new THREE.Points(bubbleGeo, bubbleMat);
+        scene.add(bubbles);
+
+        // Создаём всех существ
+        const whale = createWhale();
+        const manta = createManta();
+        const turtle = createTurtle();
+        createJellyfishes();
+        const schoolAnchor = createFishSchool();
+
+        // Интерактивность: клик и наведение мыши (Raycaster)
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const tooltip = document.getElementById('hover-tooltip');
+        let currentFocusId = null;
+
+        window.addEventListener('mousemove', (event) => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveObjects);
+
+            if (intersects.length > 0) {
+                const hit = intersects[0].object;
+                document.body.style.cursor = 'pointer';
+                tooltip.style.opacity = '1';
+                tooltip.style.left = event.clientX + 'px';
+                tooltip.style.top = event.clientY + 'px';
+                tooltip.textContent = `🔍 ${hit.userData.name}`;
+            } else {
+                document.body.style.cursor = 'grab';
+                tooltip.style.opacity = '0';
+            }
+        });
+
+        window.addEventListener('click', (event) => {
+            if (event.target.closest('.dock') || event.target.closest('.info-card')) return;
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactiveObjects);
+
+            if (intersects.length > 0) {
+                const id = intersects[0].object.userData.id;
+                if (id) focusCreature(id);
+            }
+        });
+
+        // Открытие карточки и фокус камеры
+        function focusCreature(id) {
+            const data = CREATURES_DATA[id];
+            if (!data) return;
+
+            currentFocusId = id;
+            document.getElementById('card-zone').textContent = data.zone;
+            document.getElementById('card-title').textContent = data.title;
+            document.getElementById('card-latin').textContent = data.latin;
+            document.getElementById('card-desc').textContent = data.desc;
+            document.getElementById('card-size').textContent = data.size;
+            document.getElementById('card-depth').textContent = data.depth;
+
+            document.getElementById('info-card').classList.add('active');
+
+            document.querySelectorAll('.dock-btn').forEach(btn => btn.classList.remove('active'));
+            const activeBtn = Array.from(document.querySelectorAll('.dock-btn')).find(b => b.getAttribute('onclick').includes(id));
+            if (activeBtn) activeBtn.classList.add('active');
+        }
+
+        function closeCard() {
+            document.getElementById('info-card').classList.remove('active');
+        }
+
+        function resetCamera() {
+            currentFocusId = null;
+            closeCard();
+            controls.target.set(0, 0, 0);
+            camera.position.set(0, 8, 38);
+            document.querySelectorAll('.dock-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector('.dock-btn').classList.add('active');
+        }
+
+        // Главный цикл 3D анимации
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // 1. Плавание Горбатого кита по большой дуге
+            const whaleAngle = t * 0.18;
+            const wx = Math.cos(whaleAngle) * 28;
+            const wz = Math.sin(whaleAngle) * 28;
+            const wy = 9 + Math.sin(t * 0.6) * 2.5;
+            whale.group.position.set(wx, wy, wz);
+            whale.group.lookAt(
+                Math.cos(whaleAngle + 0.05) * 28,
+                9 + Math.sin((t + 0.1) * 0.6) * 2.5,
+                Math.sin(whaleAngle + 0.05) * 28
+            );
+            whale.tail.rotation.x = Math.sin(t * 2.4) * 0.38;
+            whale.leftFin.rotation.z = -0.2 + Math.sin(t * 1.5) * 0.12;
+            whale.rightFin.rotation.z = 0.2 - Math.sin(t * 1.5) * 0.12;
+
+            // 2. Парение Ската Манты
+            const mantaAngle = -t * 0.28 + 1.5;
+            const mx = Math.cos(mantaAngle) * 20;
+            const mz = Math.sin(mantaAngle) * 16;
+            const my = 1 + Math.cos(t * 0.9) * 2;
+            manta.group.position.set(mx, my, mz);
+            manta.group.lookAt(
+                Math.cos(mantaAngle - 0.05) * 20,
+                1 + Math.cos((t + 0.1) * 0.9) * 2,
+                Math.sin(mantaAngle - 0.05) * 16
+            );
+            manta.leftWing.rotation.z = Math.sin(t * 3.2) * 0.35;
+            manta.rightWing.rotation.z = -Math.sin(t * 3.2) * 0.35;
+
+            // 3. Морская черепаха над рифом
+            const turtleAngle = t * 0.22 + 3.2;
+            const tx = Math.cos(turtleAngle) * 14;
+            const tz = Math.sin(turtleAngle) * 14;
+            const ty = -6 + Math.sin(t * 1.1) * 1.4;
+            turtle.group.position.set(tx, ty, tz);
+            turtle.group.lookAt(
+                Math.cos(turtleAngle + 0.05) * 14,
+                -6 + Math.sin((t + 0.1) * 1.1) * 1.4,
+                Math.sin(turtleAngle + 0.05) * 14
+            );
+            turtle.leftFlipper.rotation.z = Math.sin(t * 2.8) * 0.4;
+            turtle.rightFlipper.rotation.z = -Math.sin(t * 2.8) * 0.4;
+
+            // 4. Пульсация и всплытие медуз
+            jellyfishes.forEach(j => {
+                j.group.position.y = j.baseY + Math.sin(t * 1.3 + j.phase) * 1.8;
+                const pulse = 1 + Math.sin(t * 3.0 + j.phase) * 0.14;
+                j.dome.scale.set(pulse, 1 / pulse, pulse);
+            });
+
+            // 5. Движение косяка рыбок
+            const centerX = Math.sin(t * 0.4) * 15;
+            const centerY = -2 + Math.cos(t * 0.5) * 4;
+            const centerZ = Math.cos(t * 0.35) * 15;
+            schoolAnchor.position.set(centerX, centerY, centerZ);
+
+            schoolFish.forEach(f => {
+                const targetX = centerX + f.offset.x + Math.sin(t * 1.2 + f.phase) * 1.5;
+                const targetY = centerY + f.offset.y + Math.cos(t * 1.5 + f.phase) * 0.8;
+                const targetZ = centerZ + f.offset.z + Math.cos(t * 1.2 + f.phase) * 1.5;
+
+                f.mesh.lookAt(targetX, targetY, targetZ);
+                f.mesh.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), 0.04);
+                f.tail.rotation.y = Math.sin(t * f.speed + f.phase) * 0.45;
+            });
+
+            // 6. Покачивание водорослей
+            seaweeds.forEach(w => {
+                w.rotation.z = Math.sin(t * w.userData.speed + w.userData.phase) * 0.16;
+            });
+
+            // 7. Подъём пузырьков воздуха вверх
+            const bPos = bubbles.geometry.attributes.position.array;
+            for (let i = 0; i < bubbleCount; i++) {
+                bPos[i * 3 + 1] += bubbleSpeeds[i];
+                if (bPos[i * 3 + 1] > 35) {
+                    bPos[i * 3 + 1] = -15;
+                }
+            }
+            bubbles.geometry.attributes.position.needsUpdate = true;
+
+            // 8. Плавное слежение камеры за выбранным животным
+            if (currentFocusId && trackedTargets[currentFocusId]) {
+                const targetPos = trackedTargets[currentFocusId].position;
+                controls.target.lerp(targetPos, 0.06);
+            }
+
+            // 9. Обновление индикатора глубины в зависимости от высоты камеры
+            const depthMeters = Math.max(5, Math.min(180, Math.round((35 - camera.position.y) * 3.2)));
+            document.getElementById('depth-text').textContent = `${depthMeters} м`;
+            document.getElementById('depth-fill').style.height = `${Math.min(100, (depthMeters / 180) * 100)}%`;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Адаптация под размер окна
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
